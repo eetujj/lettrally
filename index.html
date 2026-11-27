@@ -135,6 +135,9 @@ button.primary:disabled{opacity:.45;cursor:default}
 @media (prefers-reduced-motion: reduce){.tile.flip,.row.shake,.cdw,#lbBtn .trophy{animation:none}#lbBtn{transition:none}#lbBtn:hover,#lbBtn:focus-visible{transform:none}}
 @media (max-width:380px){.k{height:46px;font-size:.9rem}.kr{gap:3px}}
 </style>
+<!-- First update small quality fixes: GoatCounter visit stats (privacy-friendly) -->
+<script data-goatcounter="https://epelius.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 <main>
@@ -357,6 +360,14 @@ function audioUI(){
   $("mt").textContent = muted ? t.unmute : t.mute;
 }
 function applyAudio(){ if(music){ music.volume(vol); music.mute(muted); } ls.set("lr:vol",String(vol)); ls.set("lr:mute",muted?"1":"0"); audioUI(); }
+
+/* First update small quality fixes: pause the soundtrack when the tab/app is hidden, resume when the player returns */
+let musicWas = false;
+document.addEventListener("visibilitychange", () => {
+  if(!music) return;
+  if(document.hidden){ musicWas = music.playing(); if(musicWas) music.pause(); }
+  else if(musicWas){ musicWas = false; if(!muted) music.play(); }
+});
 
 /* leaderboard storage Database in SUPABASE scores table
 create table scores(
@@ -587,16 +598,19 @@ function finish(won){
 }
 const EM = {ok:"🟩",mid:"🟨",no:"⬛"};
 function shareText(r){
+  /* First update small quality fixes: minimal share text (title, guesses, time, link). The link carries the time (whole seconds) + nickname for friend challenges. */
   const u = SITE_URL || (location.protocol.indexOf("http")===0 ? location.origin+location.pathname : "");
-  /* challenge: winners share a link carrying their time (whole seconds) + nickname */
-  const link = !u ? "" : r.won ? "\n"+T[lang].beat+" "+u+"?c="+Math.max(1,Math.round(r.ms/1000))+"&n="+encodeURIComponent(nick||ls.get("lr:nick")||"")+"&d="+dateKey+"&l="+lang : "\n"+u;
-  return `Lettrally ${dateKey} · ${T[lang].cats[cat]} · ${len}\n${r.won?r.guesses:"X"}/6 · ${fmtS(r.ms)}\n`+r.grid.map(g=>g.map(x=>EM[x]).join("")).join("\n")+link;
+  const L = {en:["Challenge","My guesses","My time"],fi:["Haaste","Arvaukseni","Aikani"],es:["Reto","Mis intentos","Mi tiempo"],fr:["Défi","Mes essais","Mon temps"],de:["Challenge","Meine Versuche","Meine Zeit"]}[lang] || ["Challenge","My guesses","My time"];
+  if(!r.won) return `Lettrally ${dateKey}\nX/6`+(u?"\n"+u:"");
+  const link = u ? "\n"+u+"?c="+Math.max(1,Math.round(r.ms/1000))+"&n="+encodeURIComponent(nick||ls.get("lr:nick")||"")+"&d="+dateKey+"&l="+lang : "";
+  return `Lettrally ${L[0]} ${dateKey}\n${L[1]} ${r.guesses}/6\n${L[2]} ${fmtS(r.ms)}`+link;
 }
 /* improvements: SHARABLE EDITION — native share sheet (WhatsApp, Messages...) with copy fallback.
    To remove: delete this block, shareText's link line, and the Share button + its handler in showResult. */
-const SITE_URL = "";   // SHARABLE EDITION: put your final public address here (empty = current page address)
+const SITE_URL = "https://lettrally.com/";   // SHARABLE EDITION: put your final public address here (empty = current page address)
 async function shareResult(r){
-  if(navigator.share){ try{ await navigator.share({text:shareText(r)}); }catch(e){} return; }
+  /* First update small quality fixes: native share sheet only on touch devices (phones/tablets); on desktop it just copies, so Discord etc. is not opened a second time */
+  if(navigator.share && matchMedia("(pointer:coarse)").matches){ try{ await navigator.share({text:shareText(r)}); }catch(e){} return; }
   $("cp").click();
 }
 function showResult(r){
